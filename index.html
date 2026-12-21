@@ -120,7 +120,7 @@
   var store = { get: function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   var cfg = { url: store.get('ff_url'), key: store.get('ff_key') };
   var products = []; try { products = JSON.parse(store.get('ff_products') || '[]'); } catch (e) {}
-  var tab = 'count', loc = 'front', rows = [];
+  var tab = 'count', loc = 'front', rows = [], dictState = null;
 
   function names() { return products.map(function (p) { return p.name; }); }
   function say(msg, kind) { $('status').innerHTML = msg ? '<div class="msg ' + (kind || 'ok') + '">' + msg + '</div>' : ''; }
@@ -163,13 +163,19 @@
     };
   });
   document.querySelectorAll('#locSeg button').forEach(function (b) {
-    b.onclick = function () { loc = b.dataset.loc; document.querySelectorAll('#locSeg button').forEach(function (x) { x.classList.toggle('on', x === b); }); };
+    b.onclick = function () { setLoc(b.dataset.loc); };
   });
 
   // ---------- reading speech ----------
-  function addParsed(text) {
+  function setLoc(l) {
+    loc = l;
+    document.querySelectorAll('#locSeg button').forEach(function (x) { x.classList.toggle('on', x.dataset.loc === l); });
+    if (dictState) dictState.loc = l;
+  }
+  function addParsed(text, st) {
     if (!products.length) { say('No products loaded yet. Open Settings.', 'err'); return; }
-    var got = FFParser.parse(text, names(), { location: loc });
+    var got = FFParser.parse(text, names(), { location: loc, state: st });
+    if (st && tab === 'count' && st.loc !== loc) setLoc(st.loc); // spoken "storage"/"fridge" moves the toggle too
     got.forEach(function (g) {
       var l = tab === 'restock' ? 'front' : g.location;
       // same product + place said twice: the later one wins
@@ -179,7 +185,7 @@
     render();
   }
   $('parseBtn').onclick = function () { addParsed($('heard').value); $('heard').value = ''; };
-  $('clearBtn').onclick = function () { rows = []; $('heard').value = ''; render(); say(''); };
+  $('clearBtn').onclick = function () { rows = []; $('heard').value = ''; if (dictState) dictState.phrase = []; render(); say(''); };
 
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, live = false, finalText = '';
   if (!SR) { $('mic').style.opacity = .4; }
@@ -187,17 +193,17 @@
     if (!SR) { say('This browser cannot take dictation. Use Safari or Chrome, or tap the box and use the keyboard microphone.', 'err'); return; }
     if (live) { rec.stop(); return; }
     rec = new SR(); rec.lang = 'en-GB'; rec.continuous = true; rec.interimResults = true;
-    finalText = '';
+    finalText = ''; dictState = { loc: loc, phrase: [] };
     rec.onresult = function (ev) {
       var interim = '';
       for (var i = ev.resultIndex; i < ev.results.length; i++) {
-        if (ev.results[i].isFinal) { var t = ev.results[i][0].transcript; finalText += ' ' + t; addParsed(t); }
+        if (ev.results[i].isFinal) { var t = ev.results[i][0].transcript; finalText += ' ' + t; addParsed(t, dictState); }
         else interim += ev.results[i][0].transcript;
       }
       $('heard').value = (finalText + ' ' + interim).trim();
     };
     rec.onerror = function (e) { if (e.error !== 'no-speech' && e.error !== 'aborted') say('Mic problem: ' + e.error, 'err'); };
-    rec.onend = function () { live = false; $('mic').classList.remove('live'); $('mic').textContent = '🎤'; };
+    rec.onend = function () { live = false; dictState = null; $('mic').classList.remove('live'); $('mic').textContent = '🎤'; };
     rec.start(); live = true; $('mic').classList.add('live'); $('mic').textContent = '■';
   };
 
