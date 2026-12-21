@@ -5,7 +5,7 @@
     twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100, half: 0.5, quarter: 0.25 };
   var FRONT = ['front', 'fridge', 'fridges', 'counter', 'cupboard', 'cupboards', 'shelf', 'display', 'bar'];
   var STORAGE = ['storage', 'store', 'storeroom', 'stockroom', 'back', 'downstairs'];
-  var FILLER = ['of', 'the', 'and', 'then', 'next', 'we', 'have', 'has', 'got', 'there', 'are', 'is', 'in', 'a', 'x', 'cans', 'can', 'bottles', 'bottle', 'bars', 'bar', 'bags', 'bag', 'tubs', 'tub', 'boxes', 'box', 'packs', 'pack'];
+  var FILLER = ['for', 'to', 'too', 'of', 'the', 'and', 'then', 'next', 'we', 'have', 'has', 'got', 'there', 'are', 'is', 'in', 'a', 'x', 'cans', 'can', 'bottles', 'bottle', 'bars', 'bar', 'bags', 'bag', 'tubs', 'tub', 'boxes', 'box', 'packs', 'pack'];
   // Words recognisers commonly mishear -> the word we want
   var ALIASES = { 'coke zero': 'coca cola zero', 'seven up': '7up', '7 up': '7up', nakid: 'nakd', naked: 'nakd', nagomi: 'nagomi', 'my protein': 'myprotein',
     peps: 'pepsi', trek: 'trek', lucozade: 'lucozade', monin: 'monin', 'vitamin well': 'vitamin well' };
@@ -26,6 +26,8 @@
     function digits(k) { var s = '', d; while (k < tokens.length && ((tokens[k] in DIG) || /^\d$/.test(tokens[k]))) { d = /^\d$/.test(tokens[k]) ? tokens[k] : DIG[tokens[k]]; s += d; k++; } return { s: s, k: k }; }
     if (t === 'point') { var d0 = digits(i + 1); if (d0.s) return { value: parseFloat('0.' + d0.s), next: d0.k }; return null; }
     if (!isNumberToken(t)) return null;
+    // "for 3" / "to 5": the word, not the numbers four / two
+    if ((t === 'to' || t === 'too' || t === 'for') && tokens[i + 1] && (isNumberToken(tokens[i + 1]) || tokens[i + 1] === 'point')) return null;
     var v = numberValue(t), j = i + 1;
     if (/^\d/.test(t) && tokens[j] === 'point' && digits(j + 1).s) {
       var d1 = digits(j + 1); v = parseFloat(t + '.' + d1.s); j = d1.k;
@@ -73,10 +75,11 @@
    */
   function parse(transcript, products, opts) {
     opts = opts || {};
-    var loc = opts.location || 'front';
+    var st = opts.state; // optional {loc, phrase}: carries a half-heard item across dictation chunks
+    var loc = (st && st.loc) || opts.location || 'front';
     var index = buildIndex(products);
     var tokens = normalise(transcript).split(' ').filter(Boolean);
-    var out = [], phrase = [];
+    var out = [], phrase = (st && st.phrase) ? st.phrase.slice() : [];
     var i = 0;
     while (i < tokens.length) {
       var t = tokens[i];
@@ -96,6 +99,7 @@
       if (t === 'next' || t === 'then') { i++; continue; }
       phrase.push(t); i++;
     }
+    if (st) { st.loc = loc; st.phrase = phrase; }
     return out;
   }
 
