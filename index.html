@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b2a4a">
+<title>FF Stock</title>
+<style>
+  :root { --navy:#1b2a4a; --orange:#f7941d; --stone:#f7f6f1; --ink:#251f1c; --line:#e1ddd2; --ok:#2e7d4f; --warn:#c0392b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--stone); color:var(--ink); font:16px/1.4 -apple-system, system-ui, "Segoe UI", sans-serif; padding-bottom:110px; }
+  header { background:var(--navy); color:#fff; padding:14px 16px calc(10px); display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:5; }
+  header h1 { margin:0; font-size:18px; letter-spacing:.02em; }
+  header h1 span { color:var(--orange); }
+  header button { background:none; border:1px solid #ffffff55; color:#fff; border-radius:8px; padding:6px 10px; font-size:14px; }
+  nav { display:flex; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:52px; z-index:4; }
+  nav button { flex:1; padding:12px 4px; background:none; border:0; border-bottom:3px solid transparent; font-size:15px; font-weight:600; color:#6b645d; }
+  nav button.on { color:var(--navy); border-bottom-color:var(--orange); }
+  main { padding:14px; max-width:720px; margin:0 auto; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
+  .seg { display:flex; gap:8px; margin-bottom:12px; }
+  .seg button { flex:1; padding:10px; border-radius:10px; border:1.5px solid var(--navy); background:#fff; color:var(--navy); font-weight:600; font-size:15px; }
+  .seg button.on { background:var(--navy); color:#fff; }
+  textarea, input, select { font:inherit; width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+  textarea { min-height:70px; resize:vertical; }
+  .row { display:grid; grid-template-columns: 1fr 74px 34px; gap:6px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
+  .row:first-child { border-top:0; }
+  .row .sub { grid-column:1 / -1; display:flex; gap:6px; align-items:center; font-size:13px; color:#6b645d; }
+  .row .sub select { width:auto; padding:4px 6px; font-size:13px; }
+  .row.warn { background:#fff6e6; margin:0 -12px; padding:8px 12px; }
+  .row.bad { background:#fdecea; margin:0 -12px; padding:8px 12px; }
+  .row input.qty { text-align:center; font-weight:700; }
+  .x { background:none; border:0; font-size:22px; color:#9a928a; }
+  .hint { font-size:13px; color:#6b645d; margin:6px 0 0; }
+  .msg { padding:10px 12px; border-radius:10px; margin-bottom:12px; font-size:15px; }
+  .msg.ok { background:#e6f4ec; color:#1d5a37; }
+  .msg.err { background:#fdecea; color:#8a2a1f; }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line); padding:10px 14px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:10px; align-items:center; z-index:6; }
+  .mic { width:64px; height:64px; border-radius:50%; border:0; background:var(--orange); color:#fff; font-size:28px; flex:none; box-shadow:0 2px 8px #0003; }
+  .mic.live { background:var(--warn); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 10px #c0392b33; } }
+  .go { flex:1; padding:16px; border:0; border-radius:12px; background:var(--navy); color:#fff; font-size:17px; font-weight:700; }
+  .go:disabled { opacity:.4; }
+  .ghost { padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:#fff; font-size:14px; }
+  h2 { font-size:15px; margin:0 0 6px; color:var(--navy); text-transform:none; }
+  .sup { font-weight:700; color:var(--navy); margin:12px 0 4px; }
+  .ord { display:flex; justify-content:space-between; padding:6px 0; border-top:1px solid var(--line); font-size:15px; }
+  .ord small { color:#6b645d; display:block; }
+  .hidden { display:none; }
+  label { font-size:13px; color:#6b645d; display:block; margin:10px 0 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Forward Fitness <span>Stock</span></h1>
+  <button id="cfgBtn">Settings</button>
+</header>
+<nav>
+  <button data-tab="count" class="on">Stock take</button>
+  <button data-tab="restock">Restock</button>
+  <button data-tab="order">To order</button>
+</nav>
+
+<main>
+  <div id="status"></div>
+
+  <section id="setup" class="card hidden">
+    <h2>Connect to the sheet</h2>
+    <label>Script web app URL</label>
+    <input id="url" placeholder="https://script.google.com/macros/s/.../exec" autocapitalize="off" autocorrect="off">
+    <label>Private key (the SECRET in the script)</label>
+    <input id="key" type="text" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <p class="hint">Saved on this phone only.</p>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="go" id="saveCfg" style="padding:12px">Save and load products</button></div>
+  </section>
+
+  <section id="tab-count">
+    <div class="seg" id="locSeg">
+      <button data-loc="front" class="on">Front (fridge, counter, cupboard)</button>
+      <button data-loc="storage">Storage room</button>
+    </div>
+    <p class="hint" style="margin:-4px 0 12px">Say the product then the number, like "Pepsi Max 10, diet coke 12". You can also say "storage" or "fridge" to switch place.</p>
+  </section>
+
+  <section id="tab-restock" class="hidden">
+    <p class="hint" style="margin:0 0 12px">Say what you bought in single units (cans, bottles, bars), like "7up 24, lucozade orange 12".</p>
+  </section>
+
+  <section id="tab-order" class="hidden">
+    <div class="card"><div id="orders">Loading...</div></div>
+    <button class="ghost" id="refreshOrders">Refresh</button>
+  </section>
+
+  <section id="work">
+    <div class="card" id="heardCard">
+      <h2>Heard</h2>
+      <textarea id="heard" placeholder="Tap the mic and talk, or type here"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="ghost" id="parseBtn">Read this</button>
+        <button class="ghost" id="clearBtn">Clear all</button>
+      </div>
+    </div>
+    <div class="card hidden" id="listCard">
+      <h2 id="listTitle">Check these</h2>
+      <div id="list"></div>
+      <p class="hint" id="listHint"></p>
+    </div>
+  </section>
+</main>
+
+<div class="bar" id="bar">
+  <button class="mic" id="mic" aria-label="Start dictating">🎤</button>
+  <button class="go" id="submit" disabled>Save to sheet</button>
+</div>
+
+<script src="parser.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var store = { get: function (k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  var cfg = { url: store.get('ff_url'), key: store.get('ff_key') };
+  var products = []; try { products = JSON.parse(store.get('ff_products') || '[]'); } catch (e) {}
+  var tab = 'count', loc = 'front', rows = [];
+
+  function names() { return products.map(function (p) { return p.name; }); }
+  function say(msg, kind) { $('status').innerHTML = msg ? '<div class="msg ' + (kind || 'ok') + '">' + msg + '</div>' : ''; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  // ---------- server ----------
+  function api(method, payload) {
+    if (!cfg.url || !cfg.key) return Promise.reject(new Error('Open Settings and add the script URL and key'));
+    var p = method === 'GET'
+      ? fetch(cfg.url + '?key=' + encodeURIComponent(cfg.key) + '&action=' + payload.action)
+      : fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: cfg.key }, payload)) });
+    return p.then(function (r) { return r.json(); }).then(function (j) { if (!j.ok) throw new Error(j.error || 'Failed'); return j; });
+  }
+  function loadProducts() {
+    return api('GET', { action: 'products' }).then(function (j) {
+      products = j.products; store.set('ff_products', JSON.stringify(products));
+      say(products.length + ' products loaded.');
+    }).catch(function (e) { say(esc(e.message) + (products.length ? ' Using the saved product list.' : ''), 'err'); });
+  }
+
+  // ---------- settings ----------
+  $('cfgBtn').onclick = function () { $('setup').classList.toggle('hidden'); $('url').value = cfg.url; $('key').value = cfg.key; };
+  $('saveCfg').onclick = function () {
+    cfg.url = $('url').value.trim(); cfg.key = $('key').value.trim();
+    store.set('ff_url', cfg.url); store.set('ff_key', cfg.key);
+    loadProducts().then(function () { $('setup').classList.add('hidden'); });
+  };
+  if (!cfg.url) $('setup').classList.remove('hidden');
+
+  // ---------- tabs ----------
+  document.querySelectorAll('nav button').forEach(function (b) {
+    b.onclick = function () {
+      tab = b.dataset.tab;
+      document.querySelectorAll('nav button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      ['count', 'restock', 'order'].forEach(function (t) { $('tab-' + t).classList.toggle('hidden', t !== tab); });
+      $('work').classList.toggle('hidden', tab === 'order');
+      $('bar').classList.toggle('hidden', tab === 'order');
+      rows = []; render(); $('heard').value = '';
+      if (tab === 'order') loadOrders();
+    };
+  });
+  document.querySelectorAll('#locSeg button').forEach(function (b) {
+    b.onclick = function () { loc = b.dataset.loc; document.querySelectorAll('#locSeg button').forEach(function (x) { x.classList.toggle('on', x === b); }); };
+  });
+
+  // ---------- reading speech ----------
+  function addParsed(text) {
+    if (!products.length) { say('No products loaded yet. Open Settings.', 'err'); return; }
+    var got = FFParser.parse(text, names(), { location: loc });
+    got.forEach(function (g) {
+      var l = tab === 'restock' ? 'front' : g.location;
+      // same product + place said twice: the later one wins
+      rows = rows.filter(function (r) { return !(g.product && r.product === g.product && r.location === l); });
+      rows.push({ heard: g.heard, product: g.product, qty: g.qty, location: l, ambiguous: g.ambiguous });
+    });
+    render();
+  }
+  $('parseBtn').onclick = function () { addParsed($('heard').value); $('heard').value = ''; };
+  $('clearBtn').onclick = function () { rows = []; $('heard').value = ''; render(); say(''); };
+
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, live = false, finalText = '';
+  if (!SR) { $('mic').style.opacity = .4; }
+  $('mic').onclick = function () {
+    if (!SR) { say('This browser cannot take dictation. Use Safari or Chrome, or tap the box and use the keyboard microphone.', 'err'); return; }
+    if (live) { rec.stop(); return; }
+    rec = new SR(); rec.lang = 'en-GB'; rec.continuous = true; rec.interimResults = true;
+    finalText = '';
+    rec.onresult = function (ev) {
+      var interim = '';
+      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+        if (ev.results[i].isFinal) { var t = ev.results[i][0].transcript; finalText += ' ' + t; addParsed(t); }
+        else interim += ev.results[i][0].transcript;
+      }
+      $('heard').value = (finalText + ' ' + interim).trim();
+    };
+    rec.onerror = function (e) { if (e.error !== 'no-speech' && e.error !== 'aborted') say('Mic problem: ' + e.error, 'err'); };
+    rec.onend = function () { live = false; $('mic').classList.remove('live'); $('mic').textContent = '🎤'; };
+    rec.start(); live = true; $('mic').classList.add('live'); $('mic').textContent = '■';
+  };
+
+  // ---------- review list ----------
+  function render() {
+    var card = $('listCard');
+    card.classList.toggle('hidden', !rows.length);
+    $('submit').disabled = !rows.some(function (r) { return r.product; });
+    $('listTitle').textContent = (tab === 'restock' ? 'Bought: ' : 'Counted: ') + rows.length + ' items';
+    var opts = '<option value="">Pick product...</option>' + names().map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
+    $('list').innerHTML = rows.map(function (r, i) {
+      var cls = !r.product ? 'bad' : r.ambiguous ? 'warn' : '';
+      return '<div class="row ' + cls + '" data-i="' + i + '">' +
+        (r.product ? '<div><b>' + esc(r.product) + '</b></div>' : '<div>Not sure: "' + esc(r.heard) + '"</div>') +
+        '<input class="qty" inputmode="decimal" value="' + r.qty + '">' +
+        '<button class="x" aria-label="Remove">×</button>' +
+        '<div class="sub">' +
+          (tab === 'count' ? '<select class="loc"><option value="front"' + (r.location === 'front' ? ' selected' : '') + '>Front</option><option value="storage"' + (r.location === 'storage' ? ' selected' : '') + '>Storage</option></select>' : '') +
+          '<select class="prod">' + opts.replace('<option>' + esc(r.product || '') + '</option>', '<option selected>' + esc(r.product || '') + '</option>') + '</select>' +
+        '</div></div>';
+    }).join('');
+    $('list').querySelectorAll('.row').forEach(function (el) {
+      var i = +el.dataset.i;
+      el.querySelector('.qty').onchange = function (e) { rows[i].qty = parseFloat(e.target.value); };
+      el.querySelector('.x').onclick = function () { rows.splice(i, 1); render(); };
+      el.querySelector('.prod').onchange = function (e) { rows[i].product = e.target.value || null; rows[i].ambiguous = false; render(); };
+      var l = el.querySelector('.loc'); if (l) l.onchange = function (e) { rows[i].location = e.target.value; };
+    });
+    $('listHint').textContent = rows.some(function (r) { return r.ambiguous || !r.product; }) ? 'Orange rows were a guess, red rows were not understood. Change the product or remove them.' : '';
+  }
+
+  // ---------- save ----------
+  $('submit').onclick = function () {
+    var good = rows.filter(function (r) { return r.product && !isNaN(r.qty); });
+    if (!good.length) return;
+    $('submit').disabled = true; $('submit').textContent = 'Saving...';
+    var payload;
+    if (tab === 'count') {
+      var by = {};
+      good.forEach(function (r) { var o = by[r.product] = by[r.product] || { product: r.product }; o[r.location] = r.qty; });
+      payload = { action: 'count', items: Object.keys(by).map(function (k) { return by[k]; }) };
+    } else {
+      payload = { action: 'restock', items: good.map(function (r) { return { product: r.product, qty: r.qty }; }) };
+    }
+    api('POST', payload).then(function (j) {
+      say('Saved ' + j.saved + ' item' + (j.saved === 1 ? '' : 's') + (j.emailed ? ' and emailed the order list.' : '.') + (j.missing && j.missing.length ? ' Not found: ' + esc(j.missing.join(', ')) : ''), j.missing && j.missing.length ? 'err' : 'ok');
+      rows = rows.filter(function (r) { return !(r.product && !isNaN(r.qty)); }); $('heard').value = ''; render();
+    }).catch(function (e) { say('Not saved: ' + esc(e.message), 'err'); })
+      .then(function () { $('submit').textContent = 'Save to sheet'; render(); });
+  };
+
+  // ---------- order list ----------
+  function loadOrders() {
+    $('orders').textContent = 'Loading...';
+    api('GET', { action: 'orders' }).then(function (j) {
+      if (!j.orders.length) { $('orders').textContent = 'Nothing to order.'; return; }
+      var by = {}; j.orders.forEach(function (o) { (by[o.supplier || 'No supplier set'] = by[o.supplier || 'No supplier set'] || []).push(o); });
+      $('orders').innerHTML = Object.keys(by).sort().map(function (s) {
+        return '<div class="sup">' + esc(s) + '</div>' + by[s].map(function (o) {
+          return '<div class="ord"><div>' + esc(o.product) + '<small>have ' + esc(o.inStock) + ', minimum ' + esc(o.minimum) + '</small></div><div><b>' + esc(o.qty) + '</b> ' + esc(o.unit) + '</div></div>';
+        }).join('');
+      }).join('');
+    }).catch(function (e) { $('orders').textContent = e.message; });
+  }
+  $('refreshOrders').onclick = loadOrders;
+
+  if (cfg.url && cfg.key) loadProducts();
+  render();
+})();
+</script>
+</body>
+</html>
